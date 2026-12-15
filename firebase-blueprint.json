@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered Ching Jang Detection user profile and language preference.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "km"]
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "telegramUserId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "email", "preferredLanguage", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "ScanRecord": {
+      "title": "ScanRecord",
+      "description": "Completed security scan report metadata and evidence summary.",
+      "type": "object",
+      "properties": {
+        "scanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "telegramUserId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scanType": {
+          "type": "string",
+          "enum": ["url", "document", "image", "message", "qr"]
+        },
+        "targetSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "riskScore": {
+          "type": "integer"
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["LOW", "POTENTIALLY_SUSPICIOUS", "MEDIUM", "HIGH", "CRITICAL", "INCONCLUSIVE"]
+        },
+        "detectionStatus": {
+          "type": "string",
+          "enum": ["CONFIRMED_MALICIOUS", "SUSPICIOUS", "NO_THREAT_DETECTED", "UNKNOWN", "INCONCLUSIVE"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "km"]
+        },
+        "evidenceSummary": {
+          "type": "array"
+        },
+        "threatSources": {
+          "type": "array"
+        },
+        "scoreExplanation": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "recommendation": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "limitations": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "documentDeleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "scanId",
+        "ownerUid",
+        "scanType",
+        "targetSummary",
+        "riskScore",
+        "riskLevel",
+        "detectionStatus",
+        "language",
+        "evidenceSummary",
+        "threatSources",
+        "recommendation",
+        "documentDeleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ThreatIntelRecord": {
+      "title": "ThreatIntelRecord",
+      "description": "Recorded threat intelligence verification result from external security APIs.",
+      "type": "object",
+      "properties": {
+        "threatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verifiedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["url", "domain"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["VirusTotal", "GoogleSafeBrowsing", "URLhaus", "PhishTank"]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["malicious", "suspicious", "clean", "unknown", "unavailable", "not_checked", "rate_limited", "error"]
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["threatId", "verifiedByUid", "targetKey", "targetType", "source", "verdict", "details", "createdAt"]
+    },
+    "SystemLog": {
+      "title": "SystemLog",
+      "description": "Security, API availability, and audit log entry.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["scan", "api_error", "security_block", "admin_action", "bot_event"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "error"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "ownerUid", "eventType", "severity", "message", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized Ching Jang Detection administrator role record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "analyst"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document keyed by Firebase Auth UID."
+    },
+    "/scans/{scanId}": {
+      "schema": { "$ref": "#/entities/ScanRecord" },
+      "description": "Completed security scan history records."
+    },
+    "/threatIntel/{threatId}": {
+      "schema": { "$ref": "#/entities/ThreatIntelRecord" },
+      "description": "Threat intelligence lookup results."
+    },
+    "/systemLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SystemLog" },
+      "description": "Security and API audit log records."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator role assignments."
+    }
+  }
+}

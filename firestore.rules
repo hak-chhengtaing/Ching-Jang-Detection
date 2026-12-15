@@ -1,0 +1,241 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified()
+        && request.auth.token.email == 'lyychhengtaing@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isActiveUser() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active';
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'email', 'preferredLanguage', 'accountStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'email', 'preferredLanguage', 'accountStatus', 'telegramUserId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.preferredLanguage in ['en', 'km']
+        && data.accountStatus in ['active', 'suspended']
+        && (!('telegramUserId' in data) || (data.telegramUserId is string && data.telegramUserId.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScanRecord(data) {
+      return data.keys().hasAll([
+          'scanId', 'ownerUid', 'scanType', 'targetSummary', 'riskScore', 'riskLevel',
+          'detectionStatus', 'language', 'evidenceSummary', 'threatSources',
+          'recommendation', 'documentDeleted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'scanId', 'ownerUid', 'telegramUserId', 'scanType', 'targetSummary', 'riskScore', 'riskLevel',
+          'detectionStatus', 'language', 'evidenceSummary', 'threatSources', 'scoreExplanation',
+          'recommendation', 'limitations', 'documentDeleted', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.scanId)
+        && isValidId(data.ownerUid)
+        && (!('telegramUserId' in data) || (data.telegramUserId is string && data.telegramUserId.size() <= 64))
+        && data.scanType in ['url', 'document', 'image', 'message', 'qr']
+        && data.targetSummary is string && data.targetSummary.size() >= 1 && data.targetSummary.size() <= 512
+        && data.riskScore is int && data.riskScore >= 0 && data.riskScore <= 100
+        && data.riskLevel in ['LOW', 'POTENTIALLY_SUSPICIOUS', 'MEDIUM', 'HIGH', 'CRITICAL', 'INCONCLUSIVE']
+        && data.detectionStatus in ['CONFIRMED_MALICIOUS', 'SUSPICIOUS', 'NO_THREAT_DETECTED', 'UNKNOWN', 'INCONCLUSIVE']
+        && data.language in ['en', 'km']
+        && data.evidenceSummary is list && data.evidenceSummary.size() <= 20
+        && (data.evidenceSummary.size() == 0 || (data.evidenceSummary[0] is string && data.evidenceSummary[0].size() <= 500))
+        && data.threatSources is list && data.threatSources.size() <= 10
+        && (data.threatSources.size() == 0 || (data.threatSources[0] is string && data.threatSources[0].size() <= 200))
+        && (!('scoreExplanation' in data) || (data.scoreExplanation is string && data.scoreExplanation.size() <= 2000))
+        && data.recommendation is string && data.recommendation.size() >= 1 && data.recommendation.size() <= 2000
+        && (!('limitations' in data) || (data.limitations is string && data.limitations.size() <= 2000))
+        && data.documentDeleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidThreatIntelRecord(data) {
+      return data.keys().hasAll([
+          'threatId', 'verifiedByUid', 'targetKey', 'targetType', 'source', 'verdict', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'threatId', 'verifiedByUid', 'targetKey', 'targetType', 'source', 'verdict', 'details', 'createdAt'
+        ])
+        && isValidId(data.threatId)
+        && isValidId(data.verifiedByUid)
+        && data.targetKey is string && data.targetKey.size() >= 1 && data.targetKey.size() <= 512
+        && data.targetType in ['url', 'domain']
+        && data.source in ['VirusTotal', 'GoogleSafeBrowsing', 'URLhaus', 'PhishTank']
+        && data.verdict in ['malicious', 'suspicious', 'clean', 'unknown', 'unavailable', 'not_checked', 'rate_limited', 'error']
+        && data.details is string && data.details.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSystemLog(data) {
+      return data.keys().hasAll(['logId', 'ownerUid', 'eventType', 'severity', 'message', 'createdAt'])
+        && data.keys().hasOnly(['logId', 'ownerUid', 'eventType', 'severity', 'message', 'createdAt'])
+        && isValidId(data.logId)
+        && isValidId(data.ownerUid)
+        && data.eventType in ['scan', 'api_error', 'security_block', 'admin_action', 'bot_event']
+        && data.severity in ['info', 'warning', 'error']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role in ['super_admin', 'analyst']
+        && data.createdAt is timestamp;
+    }
+
+    // /users/{userId}
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && userId == request.auth.uid
+        && incoming().accountStatus == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == userId
+            && existing().accountStatus == 'active'
+            && incoming().accountStatus == existing().accountStatus
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'preferredLanguage', 'telegramUserId', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // /scans/{scanId}
+    match /scans/{scanId} {
+      allow get: if isVerified() && isValidId(scanId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(scanId)
+        && isValidScanRecord(incoming())
+        && incoming().scanId == scanId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isActiveUser();
+      allow update: if isVerified()
+        && isValidId(scanId)
+        && isValidScanRecord(incoming())
+        && incoming().scanId == existing().scanId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && isActiveUser()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['documentDeleted', 'updatedAt'])
+            && incoming().documentDeleted == true
+          )
+        );
+      allow delete: if isVerified() && isValidId(scanId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // /threatIntel/{threatId}
+    match /threatIntel/{threatId} {
+      allow get: if isVerified() && isValidId(threatId) && (existing().verifiedByUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().verifiedByUid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(threatId)
+        && isValidThreatIntelRecord(incoming())
+        && incoming().threatId == threatId
+        && incoming().verifiedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isActiveUser();
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(threatId);
+    }
+
+    // /systemLogs/{logId}
+    match /systemLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidSystemLog(incoming())
+        && incoming().logId == logId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isActiveUser();
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // /admins/{adminUid}
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminUid
+        && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // Connection check document (read-only ping)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+  }
+}
